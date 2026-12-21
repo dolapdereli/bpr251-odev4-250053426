@@ -1,0 +1,165 @@
+package com.sameterengurpinar.kitapligimcompose
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.sameterengurpinar.kitapligimcompose.ag.AgIstemcisi
+import com.sameterengurpinar.kitapligimcompose.ag.AramaDurumu
+import com.sameterengurpinar.kitapligimcompose.ag.KitapSonucu
+import com.sameterengurpinar.kitapligimcompose.veri.AyarDeposu
+import com.sameterengurpinar.kitapligimcompose.veri.KitapKaydi
+import com.sameterengurpinar.kitapligimcompose.veri.KitaplikVeritabani
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import retrofit2.HttpException
+import java.io.IOException
+
+class KitapViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val dao = KitaplikVeritabani.ornegiGetir(application).kitapDao()
+    private val ayarDeposu = AyarDeposu(application)
+
+    val tumKitaplar: StateFlow<List<KitapKaydi>> = dao.tumKitaplariGetir()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val seciliTur: StateFlow<String> = ayarDeposu.seciliTur
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = "Tümü"
+        )
+
+    val filtrelenmisKitaplar: StateFlow<List<KitapKaydi>> = combine(
+        dao.tumKitaplariGetir(),
+        ayarDeposu.seciliTur
+    ) { kitaplar, tur ->
+        if (tur == "Tümü") kitaplar else kitaplar.filter { it.tur == tur }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    private val _aramaDurumu = MutableStateFlow<AramaDurumu>(AramaDurumu.Bekliyor)
+    val aramaDurumu: StateFlow<AramaDurumu> = _aramaDurumu.asStateFlow()
+
+    private var sonAramaSorgusu: String = ""
+
+    init {
+        viewModelScope.launch {
+            if (dao.kitapSayisi() == 0) {
+                ornekKitaplariEkle()
+            }
+        }
+    }
+
+    private suspend fun ornekKitaplariEkle() {
+        val ornekler = listOf(
+            KitapKaydi(ad = "Kürk Mantolu Madonna", yazar = "Sabahattin Ali", tur = "Roman", sayfaSayisi = 160, okunanSayfa = 160, puan = 5),
+            KitapKaydi(ad = "İçimizdeki Şeytan", yazar = "Sabahattin Ali", tur = "Roman", sayfaSayisi = 250, okunanSayfa = 100, puan = 4),
+            KitapKaydi(ad = "Dune", yazar = "Frank Herbert", tur = "Bilim Kurgu", sayfaSayisi = 712, okunanSayfa = 250, puan = 5),
+            KitapKaydi(ad = "1984", yazar = "George Orwell", tur = "Bilim Kurgu", sayfaSayisi = 352, okunanSayfa = 352, puan = 5),
+            KitapKaydi(ad = "Suç ve Ceza", yazar = "Fyodor Dostoyevski", tur = "Klasik", sayfaSayisi = 687, okunanSayfa = 120, puan = null),
+            KitapKaydi(ad = "Sefiller", yazar = "Victor Hugo", tur = "Klasik", sayfaSayisi = 1232, okunanSayfa = 0, puan = null),
+            KitapKaydi(ad = "Nutuk", yazar = "Mustafa Kemal Atatürk", tur = "Tarih", sayfaSayisi = 650, okunanSayfa = 400, puan = 5),
+            KitapKaydi(ad = "Sapiens", yazar = "Yuval Noah Harari", tur = "Bilim", sayfaSayisi = 412, okunanSayfa = 50, puan = 4)
+        )
+        ornekler.forEach { dao.ekle(it) }
+    }
+
+    fun turSec(tur: String) {
+        viewModelScope.launch {
+            ayarDeposu.seciliTuruKaydet(tur)
+        }
+    }
+
+    fun kitapEkle(ad: String, yazar: String, tur: String, sayfaSayisi: Int) {
+        viewModelScope.launch {
+            dao.ekle(
+                KitapKaydi(
+                    ad = ad.trim(),
+                    yazar = yazar.trim(),
+                    tur = tur,
+                    sayfaSayisi = sayfaSayisi
+                )
+            )
+        }
+    }
+
+    fun openLibraryKitapEkle(sonuc: KitapSonucu, sayfaSayisi: Int) {
+        viewModelScope.launch {
+            if (dao.anahtaraGoreBul(sonuc.key) != null) return@launch
+
+            val yazarMetni = sonuc.yazarlar
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString(", ")
+                ?: "Yazar bilinmiyor"
+
+            dao.ekle(
+                KitapKaydi(
+                    ad = sonuc.title,
+                    yazar = yazarMetni,
+                    tur = "Diğer",
+                    sayfaSayisi = sayfaSayisi,
+                    openLibraryAnahtari = sonuc.key
+                )
+            )
+        }
+    }
+
+    fun okunanSayfaGuncelle(kitap: KitapKaydi, yeniSayfa: Int) {
+        viewModelScope.launch {
+            val sinirliSayfa = yeniSayfa.coerceIn(0, kitap.sayfaSayisi)
+            dao.guncelle(kitap.copy(okunanSayfa = sinirliSayfa))
+        }
+    }
+
+    fun puanGuncelle(kitap: KitapKaydi, yeniPuan: Int?) {
+        viewModelScope.launch {
+            dao.guncelle(kitap.copy(puan = yeniPuan))
+        }
+    }
+
+    fun kitapSil(kitap: KitapKaydi) {
+        viewModelScope.launch {
+            dao.sil(kitap)
+        }
+    }
+
+    fun kitapAra(sorgu: String) {
+        val temizSorgu = sorgu.trim()
+        if (temizSorgu.length < 2) return
+
+        sonAramaSorgusu = temizSorgu
+        _aramaDurumu.value = AramaDurumu.Yukleniyor
+
+        viewModelScope.launch {
+            try {
+                val yanit = AgIstemcisi.servis.kitapAra(temizSorgu)
+                _aramaDurumu.value = AramaDurumu.Basarili(yanit.docs)
+            } catch (e: IOException) {
+                _aramaDurumu.value = AramaDurumu.Hata("Bağlantı kurulamadı")
+            } catch (e: HttpException) {
+                _aramaDurumu.value = AramaDurumu.Hata("İstek hatalı (kod ${e.code()})")
+            } catch (e: SerializationException) {
+                _aramaDurumu.value = AramaDurumu.Hata("Beklenmeyen yanıt")
+            }
+        }
+    }
+
+    fun tekrarDene() {
+        if (sonAramaSorgusu.length >= 2) {
+            kitapAra(sonAramaSorgusu)
+        }
+    }
+}
