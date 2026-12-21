@@ -1,0 +1,20 @@
+# Android & Gradle
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+
+# Ödev 4'te depoya girmesi kesinlikle yasak olan gizli ve çıktı dosyaları
+app/google-services.json
+*.jks
+*.keystore
+keystore.properties
+*.aab
+*.apk
