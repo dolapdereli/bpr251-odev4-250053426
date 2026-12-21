@@ -1,0 +1,153 @@
+package com.sameterengurpinar.kitapligimcompose
+
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.sameterengurpinar.kitapligimcompose.arayuz.GirisEkrani
+import com.sameterengurpinar.kitapligimcompose.arayuz.IncelemeYazEkrani
+import com.sameterengurpinar.kitapligimcompose.arayuz.KulupAkisiEkrani
+import com.sameterengurpinar.kitapligimcompose.arayuz.KulupViewModel
+import com.sameterengurpinar.kitapligimcompose.ekranlar.DetayEkrani
+import com.sameterengurpinar.kitapligimcompose.ekranlar.EkleEkrani
+import com.sameterengurpinar.kitapligimcompose.ekranlar.KitapBulEkrani
+import com.sameterengurpinar.kitapligimcompose.ekranlar.ListeEkrani
+
+@Composable
+fun KitapligimNavHost(viewModel: KitapViewModel = viewModel()) {
+    val navController = rememberNavController()
+    val kulupViewModel: KulupViewModel = viewModel(factory = KulupViewModel.Fabrika)
+
+    val tumKitaplar by viewModel.tumKitaplar.collectAsStateWithLifecycle()
+    val filtrelenmisKitaplar by viewModel.filtrelenmisKitaplar.collectAsStateWithLifecycle()
+    val seciliTur by viewModel.seciliTur.collectAsStateWithLifecycle()
+    val turler = listOf("Tümü", "Roman", "Bilim Kurgu", "Klasik", "Tarih", "Bilim", "Diğer")
+
+    NavHost(
+        navController = navController,
+        startDestination = ListeRota
+    ) {
+        composable<ListeRota> {
+            ListeEkrani(
+                kitaplar = filtrelenmisKitaplar,
+                turler = turler,
+                seciliTur = seciliTur,
+                onTurSecildi = { viewModel.turSec(it) },
+                onKitapSecildi = { id ->
+                    navController.navigate(DetayRota(kitapId = id))
+                },
+                onEkleTiklandi = {
+                    navController.navigate(EkleRota)
+                },
+                onKitapBulTiklandi = {
+                    navController.navigate(KitapBulRota)
+                },
+                onKulubeTiklandi = {
+                    if (kulupViewModel.mevcutKullaniciId != null) {
+                        navController.navigate(ROTA_KULUP)
+                    } else {
+                        navController.navigate(ROTA_GIRIS)
+                    }
+                }
+            )
+        }
+
+        composable<DetayRota> { backStackEntry ->
+            val rota = backStackEntry.toRoute<DetayRota>()
+            val kitap = tumKitaplar.find { it.id == rota.kitapId }
+
+            DetayEkrani(
+                kitap = kitap,
+                onGeri = { navController.popBackStack() },
+                onSayfaGuncelle = { yeniSayfa ->
+                    if (kitap != null) {
+                        viewModel.okunanSayfaGuncelle(kitap, yeniSayfa)
+                    }
+                },
+                onPuanVer = { puan ->
+                    if (kitap != null) {
+                        viewModel.puanGuncelle(kitap, puan)
+                    }
+                },
+                onSil = {
+                    if (kitap != null) {
+                        viewModel.kitapSil(kitap)
+                        navController.popBackStack()
+                    }
+                },
+                onKuluptePaylas = { kitapAdi, puan ->
+                    if (kulupViewModel.mevcutKullaniciId != null) {
+                        navController.navigate(incelemeYazRotasi(kitapAdi, puan))
+                    } else {
+                        navController.navigate(ROTA_GIRIS)
+                    }
+                }
+            )
+        }
+
+        composable<EkleRota> {
+            EkleEkrani(
+                turler = turler.filter { it != "Tümü" },
+                onGeri = { navController.popBackStack() },
+                onKaydet = { ad, yazar, tur, sayfaSayisi ->
+                    viewModel.kitapEkle(ad, yazar, tur, sayfaSayisi)
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable<KitapBulRota> {
+            KitapBulEkrani(
+                viewModel = viewModel,
+                geriDon = { navController.popBackStack() }
+            )
+        }
+
+        composable(ROTA_GIRIS) {
+            GirisEkrani(
+                onGirisBasarili = {
+                    navController.navigate(ROTA_KULUP) {
+                        popUpTo(ROTA_GIRIS) { inclusive = true }
+                    }
+                },
+                onGeriDon = { navController.popBackStack() }
+            )
+        }
+
+        composable(ROTA_KULUP) {
+            KulupAkisiEkrani(
+                viewModel = kulupViewModel,
+                onGeriDon = { navController.popBackStack() },
+                onCikisYapildi = {
+                    navController.navigate(ROTA_GIRIS) {
+                        popUpTo(ROTA_KULUP) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(ROTA_INCELEME_YAZ) { backStackEntry ->
+            val kitapAdi = Uri.decode(
+                backStackEntry.arguments?.getString("kitapAdi") ?: ""
+            )
+            val puan = backStackEntry.arguments?.getString("puan")?.toIntOrNull() ?: 5
+
+            IncelemeYazEkrani(
+                kitapAdi = kitapAdi,
+                puan = puan,
+                viewModel = kulupViewModel,
+                onKaydedildi = {
+                    navController.navigate(ROTA_KULUP) {
+                        popUpTo(ROTA_INCELEME_YAZ) { inclusive = true }
+                    }
+                },
+                onGeriDon = { navController.popBackStack() }
+            )
+        }
+    }
+}
