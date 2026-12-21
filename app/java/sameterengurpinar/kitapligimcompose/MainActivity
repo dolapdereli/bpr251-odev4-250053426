@@ -1,0 +1,21 @@
+package com.sameterengurpinar.kitapligimcompose
+
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.sameterengurpinar.kitapligimcompose.ui.theme.KitapligimComposeTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Log.d("ODEV", "BPR251 Ödev 3 | Samet Eren Gürpınar | 250053426")
+        enableEdgeToEdge()
+        setContent {
+            KitapligimComposeTheme {
+                KitapligimNavHost()
+            }
+        }
+    }
+}
