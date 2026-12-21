@@ -1,0 +1,244 @@
+package com.sameterengurpinar.kitapligimcompose.ekranlar
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sameterengurpinar.kitapligimcompose.KitapViewModel
+import com.sameterengurpinar.kitapligimcompose.ag.AramaDurumu
+import com.sameterengurpinar.kitapligimcompose.ag.KitapSonucu
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KitapBulEkrani(
+    viewModel: KitapViewModel,
+    geriDon: () -> Unit
+) {
+    var sorgu by remember { mutableStateOf("") }
+    var seciliKitap by remember { mutableStateOf<KitapSonucu?>(null) }
+
+    val aramaDurumu by viewModel.aramaDurumu.collectAsStateWithLifecycle()
+    val tumKitaplar by viewModel.tumKitaplar.collectAsStateWithLifecycle()
+
+    val kitapliktakiAnahtarlar = remember(tumKitaplar) {
+        tumKitaplar.mapNotNull { it.openLibraryAnahtari }.toSet()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Kitap Bul") },
+                navigationIcon = {
+                    TextButton(onClick = geriDon) {
+                        Text("Geri")
+                    }
+                }
+            )
+        }
+    ) { icBosluk ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(icBosluk)
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = sorgu,
+                    onValueChange = { sorgu = it },
+                    label = { Text("Kitap veya yazar ara") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { viewModel.kitapAra(sorgu) },
+                    enabled = sorgu.trim().length >= 2
+                ) {
+                    Text("Ara")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            when (val durum = aramaDurumu) {
+                is AramaDurumu.Bekliyor -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Arama yapmak için en az 2 karakter girip Ara'ya basın.")
+                    }
+                }
+
+                is AramaDurumu.Yukleniyor -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                is AramaDurumu.Hata -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = durum.mesaj,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = { viewModel.tekrarDene() }) {
+                            Text("Tekrar dene")
+                        }
+                    }
+                }
+
+                is AramaDurumu.Basarili -> {
+                    if (durum.sonuclar.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Sonuç bulunamadı")
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(durum.sonuclar, key = { it.key }) { sonuc ->
+                                val kitapliktaMi = kitapliktakiAnahtarlar.contains(sonuc.key)
+                                val yazarMetni = sonuc.yazarlar
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?.joinToString(", ")
+                                    ?: "Yazar bilinmiyor"
+                                val yilMetni = sonuc.ilkYayinYili?.toString() ?: "Yıl bilinmiyor"
+
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = sonuc.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = yazarMetni,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            text = yilMetni,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        if (kitapliktaMi) {
+                                            Text(
+                                                text = "Kitaplığında",
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        } else {
+                                            Button(onClick = { seciliKitap = sonuc }) {
+                                                Text("Kitaplığa ekle")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    seciliKitap?.let { kitap ->
+        SayfaSayisiEkleDialog(
+            kitapAdi = kitap.title,
+            onDismiss = { seciliKitap = null },
+            onOnayla = { sayfa ->
+                viewModel.openLibraryKitapEkle(kitap, sayfa)
+                seciliKitap = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun SayfaSayisiEkleDialog(
+    kitapAdi: String,
+    onDismiss: () -> Unit,
+    onOnayla: (Int) -> Unit
+) {
+    var sayfaMetni by remember { mutableStateOf("") }
+    val sayfaSayisi = sayfaMetni.toIntOrNull()
+    val hataliMi = sayfaMetni.isNotEmpty() && (sayfaSayisi == null || sayfaSayisi !in 1..5000)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kitaplığa ekle") },
+        text = {
+            Column {
+                Text(text = kitapAdi, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = sayfaMetni,
+                    onValueChange = { sayfaMetni = it },
+                    label = { Text("Sayfa sayısı (1-5000)") },
+                    isError = hataliMi,
+                    supportingText = {
+                        if (hataliMi) {
+                            Text("1 ile 5000 arasında bir sayı girin")
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (sayfaSayisi != null && sayfaSayisi in 1..5000) {
+                        onOnayla(sayfaSayisi)
+                    }
+                },
+                enabled = sayfaSayisi != null && sayfaSayisi in 1..5000
+            ) {
+                Text("Ekle")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Vazgeç")
+            }
+        }
+    )
+}
