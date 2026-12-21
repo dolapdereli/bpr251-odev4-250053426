@@ -1,0 +1,13 @@
+package com.sameterengurpinar.kitapligimcompose
+
+import android.app.Application
+
+class KitapligimApplication : Application() {
+    lateinit var kapsayici: UygulamaKapsayici
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        kapsayici = UygulamaKapsayici(this)
+    }
+}
