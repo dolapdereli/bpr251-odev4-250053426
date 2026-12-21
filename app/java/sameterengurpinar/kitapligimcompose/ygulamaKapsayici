@@ -1,0 +1,10 @@
+package com.sameterengurpinar.kitapligimcompose
+
+import android.content.Context
+import com.sameterengurpinar.kitapligimcompose.veri.KulupDeposu
+
+class UygulamaKapsayici(context: Context) {
+    val kulupDeposu: KulupDeposu by lazy {
+        KulupDeposu()
+    }
+}
