@@ -1,0 +1,72 @@
+package com.sameterengurpinar.kitapligimcompose.arayuz
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+private val icons: Any
+    get() {
+        TODO()
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IncelemeYazEkrani(
+    kitapAdi: String,
+    puan: Int,
+    viewModel: KulupViewModel,
+    onKaydedildi: () -> Unit,
+    onGeriDon: () -> Unit
+) {
+    var yorum by remember { mutableStateOf("") }
+    val gecerliMi = yorum.trim().length in 10..300
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("İnceleme Yaz") },
+                navigationIcon = {
+                    IconButton(onClick = onGeriDon) {
+                        TextButton(onClick = onGeriDon) {
+                            Text("Geri")
+                        }
+                    }
+                }
+            )
+        }
+    ) { icBosluk ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(icBosluk)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(text = kitapAdi, style = MaterialTheme.typography.titleLarge)
+            Text(text = "Puan: ${"★".repeat(puan.coerceIn(1, 5))} ($puan/5)")
+
+            OutlinedTextField(
+                value = yorum,
+                onValueChange = { if (it.length <= 300) yorum = it },
+                label = { Text("Yorumunuz (10-300 karakter)") },
+                supportingText = { Text("${yorum.trim().length}/300") },
+                isError = yorum.isNotEmpty() && !gecerliMi,
+                minLines = 4,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(
+                onClick = {
+                    viewModel.incelemeEkle(kitapAdi, puan, yorum)
+                    onKaydedildi()
+                },
+                enabled = gecerliMi,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Kulüpte Paylaş")
+            }
+        }
+    }
+}
