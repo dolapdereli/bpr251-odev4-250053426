@@ -1,0 +1,233 @@
+package com.sameterengurpinar.kitapligimcompose.ekranlar
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.sameterengurpinar.kitapligimcompose.R
+import com.sameterengurpinar.kitapligimcompose.bilesenler.PuanSecici
+import com.sameterengurpinar.kitapligimcompose.veri.KitapKaydi
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetayEkrani(
+    kitap: KitapKaydi?,
+    onGeri: () -> Unit,
+    onSayfaGuncelle: (Int) -> Unit,
+    onPuanVer: (Int) -> Unit,
+    onSil: () -> Unit,
+    onKuluptePaylas: (kitapAdi: String, puan: Int) -> Unit,
+) {
+    val context = LocalContext.current
+    var silOnayGoster by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(R.string.detay_baslik)) },
+                navigationIcon = {
+                    TextButton(onClick = onGeri) {
+                        Text(text = stringResource(R.string.geri_don))
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        if (kitap == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = stringResource(R.string.kitap_bulunamadi))
+            }
+            return@Scaffold
+        }
+
+        val okunduMu = kitap.okunanSayfa >= kitap.sayfaSayisi
+        val yuzde = if (kitap.sayfaSayisi > 0) (kitap.okunanSayfa * 100) / kitap.sayfaSayisi else 0
+        val durumMesaji = when {
+            kitap.okunanSayfa == 0 -> stringResource(R.string.durum_0)
+            yuzde < 50 -> stringResource(R.string.durum_az)
+            yuzde < 100 -> stringResource(R.string.durum_cok)
+            else -> stringResource(R.string.durum_tam)
+        }
+
+        var sayfaGirdisi by rememberSaveable(kitap.id) { mutableStateOf(kitap.okunanSayfa.toString()) }
+        var hataVar by rememberSaveable(kitap.id) { mutableStateOf(false) }
+
+        val paylasMetni = stringResource(R.string.paylas_mesaji, kitap.ad, kitap.yazar)
+        val paylasBaslik = stringResource(R.string.paylas_baslik)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(text = kitap.ad, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = "${kitap.yazar} • ${kitap.tur}",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.sayfa_durumu, kitap.okunanSayfa, kitap.sayfaSayisi, yuzde),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = durumMesaji,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = sayfaGirdisi,
+                onValueChange = {
+                    sayfaGirdisi = it
+                    hataVar = false
+                },
+                label = { Text(text = stringResource(R.string.okunan_sayfa)) },
+                isError = hataVar,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (hataVar) {
+                Text(
+                    text = stringResource(R.string.sayfa_guncelleme_hatasi, kitap.sayfaSayisi),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Button(
+                onClick = {
+                    val sayi = sayfaGirdisi.toIntOrNull()
+                    if (sayi == null || sayi < 0 || sayi > kitap.sayfaSayisi) {
+                        hataVar = true
+                    } else {
+                        hataVar = false
+                        onSayfaGuncelle(sayi)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = stringResource(R.string.guncelle))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(text = stringResource(R.string.puan_ver), style = MaterialTheme.typography.titleSmall)
+            PuanSecici(
+                seciliPuan = kitap.puan,
+                etkin = okunduMu,
+                onPuanSecildi = onPuanVer
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Yalnızca bitmiş ve puanlı kitaplarda görünür
+            val puan = kitap.puan
+            if (okunduMu && puan != null) {
+                Button(
+                    onClick = { onKuluptePaylas(kitap.ad, puan) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Kulüpte paylaş")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, paylasMetni)
+                        }
+                        context.startActivity(Intent.createChooser(intent, paylasBaslik))
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(text = stringResource(R.string.paylas))
+                }
+
+                Button(
+                    onClick = { silOnayGoster = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(text = stringResource(R.string.sil))
+                }
+            }
+        }
+
+        if (silOnayGoster) {
+            AlertDialog(
+                onDismissRequest = { silOnayGoster = false },
+                title = { Text(text = "Silme Onayı") },
+                text = { Text(text = "«${kitap.ad}» kitaplığınızdan silinsin mi?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            silOnayGoster = false
+                            onSil()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(text = stringResource(R.string.sil))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { silOnayGoster = false }) {
+                        Text(text = "Vazgeç")
+                    }
+                }
+            )
+        }
+    }
+}
