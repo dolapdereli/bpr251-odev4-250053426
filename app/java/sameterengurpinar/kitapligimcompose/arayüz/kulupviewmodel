@@ -1,0 +1,79 @@
+package com.sameterengurpinar.kitapligimcompose.arayuz
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sameterengurpinar.kitapligimcompose.KitapligimApplication
+import com.sameterengurpinar.kitapligimcompose.veri.Inceleme
+import com.sameterengurpinar.kitapligimcompose.veri.KulupDeposu
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class KulupViewModel(
+    private val kulupDeposu: KulupDeposu
+) : ViewModel() {
+
+    val mevcutKullaniciId: String?
+        get() = kulupDeposu.mevcutKullaniciId()
+
+    private val _hataMesaji = MutableStateFlow<String?>(null)
+    val hataMesaji: StateFlow<String?> = _hataMesaji.asStateFlow()
+
+    val incelemeler: StateFlow<List<Inceleme>> = kulupDeposu.incelemeleriDinle()
+        .catch {
+            _hataMesaji.value = "İncelemeler yüklenemedi. İnternet bağlantınızı kontrol edin."
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    fun incelemeEkle(kitapAdi: String, puan: Int, yorum: String) {
+        viewModelScope.launch {
+            try {
+                _hataMesaji.value = null
+                kulupDeposu.incelemeEkle(kitapAdi, puan, yorum)
+            } catch (e: Exception) {
+                _hataMesaji.value = "İnceleme gönderilemedi. Kuralları veya bağlantıyı kontrol edin."
+            }
+        }
+    }
+
+    fun incelemeSil(incelemeId: String) {
+        viewModelScope.launch {
+            try {
+                _hataMesaji.value = null
+                kulupDeposu.incelemeSil(incelemeId)
+            } catch (e: Exception) {
+                _hataMesaji.value = "İnceleme silinemedi."
+            }
+        }
+    }
+
+    fun cikisYap() {
+        kulupDeposu.cikisYap()
+    }
+
+    fun hataTemizle() {
+        _hataMesaji.value = null
+    }
+
+    companion object {
+        val Fabrika: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val uygulama = (this[APPLICATION_KEY] as KitapligimApplication)
+                KulupViewModel(uygulama.kapsayici.kulupDeposu)
+            }
+        }
+    }
+}
