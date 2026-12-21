@@ -1,0 +1,159 @@
+package com.sameterengurpinar.kitapligimcompose.ekranlar
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.sameterengurpinar.kitapligimcompose.BuildConfig
+import com.sameterengurpinar.kitapligimcompose.R
+import com.sameterengurpinar.kitapligimcompose.bilesenler.KitapKarti
+import com.sameterengurpinar.kitapligimcompose.veri.KitapKaydi
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListeEkrani(
+    kitaplar: List<KitapKaydi>,
+    turler: List<String>,
+    seciliTur: String,
+    onTurSecildi: (String) -> Unit,
+    onKitapSecildi: (Int) -> Unit,
+    onEkleTiklandi: () -> Unit,
+    onKitapBulTiklandi: () -> Unit,
+    onKulubeTiklandi: () -> Unit
+) {
+    val toplamKitap = kitaplar.size
+    val okunanKitap = kitaplar.count { it.okunanSayfa >= it.sayfaSayisi }
+    val toplamOkunanSayfa = kitaplar.sumOf { it.okunanSayfa }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(R.string.app_name)) },
+                actions = {
+                    TextButton(onClick = onKitapBulTiklandi) {
+                        Text(text = "Kitap Bul")
+                    }
+                    TextButton(onClick = onKulubeTiklandi) {
+                        Text(text = "Kitap Kulübü")
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onEkleTiklandi) {
+                Text(
+                    text = stringResource(R.string.kitap_ekle),
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+        },
+        bottomBar = {
+            Surface(
+                tonalElevation = 3.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "BPR251 Ödev 4 | Samet Eren Gürpınar | 250053426",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Sürüm ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                turler.forEach { tur ->
+                    if (seciliTur == tur) {
+                        Button(onClick = { onTurSecildi(tur) }) {
+                            Text(text = tur)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { onTurSecildi(tur) }) {
+                            Text(text = tur)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = stringResource(R.string.ozet_satiri, toplamKitap, okunanKitap, toplamOkunanSayfa),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (kitaplar.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = stringResource(R.string.bos_liste))
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items = kitaplar, key = { it.id }) { kitap ->
+                        KitapKarti(
+                            kitap = kitap,
+                            onTikla = { onKitapSecildi(kitap.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
