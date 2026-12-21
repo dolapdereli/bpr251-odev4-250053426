@@ -1,0 +1,142 @@
+package com.sameterengurpinar.kitapligimcompose.arayuz
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.sameterengurpinar.kitapligimcompose.veri.KulupDeposu
+import kotlinx.coroutines.launch
+
+@Composable
+fun GirisEkrani(
+    onGirisBasarili: () -> Unit,
+    onGeriDon: () -> Unit
+) {
+    val kulupDeposu = remember { KulupDeposu() }
+    val kapsam = rememberCoroutineScope()
+
+    var eposta by remember { mutableStateOf("") }
+    var sifre by remember { mutableStateOf("") }
+    var yukleniyor by remember { mutableStateOf(false) }
+    var hataMesaji by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Kitap Kulübü Giriş",
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = eposta,
+            onValueChange = { eposta = it; hataMesaji = null },
+            label = { Text("E-posta") },
+            singleLine = true,
+            isError = eposta.isNotEmpty() && !eposta.contains("@"),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = sifre,
+            onValueChange = { sifre = it; hataMesaji = null },
+            label = { Text("Şifre (en az 6 karakter)") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            isError = sifre.isNotEmpty() && sifre.length < 6,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        val mevcutHata = hataMesaji
+        if (mevcutHata != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = mevcutHata,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Button(
+            onClick = {
+                if (!eposta.contains("@") || sifre.length < 6) {
+                    hataMesaji = "Geçerli bir e-posta ve en az 6 karakterli şifre girin."
+                    return@Button
+                }
+                yukleniyor = true
+                hataMesaji = null
+                kapsam.launch {
+                    try {
+                        kulupDeposu.girisYap(eposta, sifre)
+                        onGirisBasarili()
+                    } catch (e: Exception) {
+                        val mesaj = e.message.orEmpty()
+                        hataMesaji = when {
+                            mesaj.contains("network", ignoreCase = true) -> "İnternet bağlantısı yok"
+                            else -> "E-posta ya da şifre hatalı"
+                        }
+                    } finally {
+                        yukleniyor = false
+                    }
+                }
+            },
+            enabled = !yukleniyor,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (yukleniyor) "İşlem yapılıyor..." else "Giriş yap")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = {
+                if (!eposta.contains("@") || sifre.length < 6) {
+                    hataMesaji = "Geçerli bir e-posta ve en az 6 karakterli şifre girin."
+                    return@OutlinedButton
+                }
+                yukleniyor = true
+                hataMesaji = null
+                kapsam.launch {
+                    try {
+                        kulupDeposu.kayitOl(eposta, sifre)
+                        onGirisBasarili()
+                    } catch (e: Exception) {
+                        val mesaj = e.message.orEmpty()
+                        hataMesaji = when {
+                            mesaj.contains("already in use", ignoreCase = true) -> "Bu e-postayla zaten bir hesap var"
+                            mesaj.contains("network", ignoreCase = true) -> "İnternet bağlantısı yok"
+                            else -> "Kayıt işlemi başarısız"
+                        }
+                    } finally {
+                        yukleniyor = false
+                    }
+                }
+            },
+            enabled = !yukleniyor,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Hesap oluştur")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        TextButton(onClick = onGeriDon) {
+            Text("Geri dön")
+        }
+    }
+}
+
+@Composable
+fun KulupDeposu() {
+    TODO("Not yet implemented")
+}
