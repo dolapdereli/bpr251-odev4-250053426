@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /incelemeler/{incelemeId} {
+      // Okuma yalnızca giriş yapmış kullanıcılara açık
+      allow read: if request.auth != null;
+
+      // Oluşturma: giriş yapmış olmalı, sahipId kendi uid'si olmalı, puan 1-5 arası tam sayı,
+      // yorum 10-300 karakter metin olmalı ve yalnızca izin verilen 5 alan bulunmalı
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['sahipId', 'kitapAdi', 'puan', 'yorum', 'olusturmaZamani'])
+                    && request.resource.data.sahipId == request.auth.uid
+                    && request.resource.data.puan is int
+                    && request.resource.data.puan >= 1
+                    && request.resource.data.puan <= 5
+                    && request.resource.data.yorum is string
+                    && request.resource.data.yorum.size() >= 10
+                    && request.resource.data.yorum.size() <= 300;
+
+      allow delete: if request.auth != null
+                    && resource.data.sahipId == request.auth.uid;
+
+    }
+  }
+}
